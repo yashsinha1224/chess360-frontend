@@ -4,9 +4,9 @@ import { BoardSquare, Piece, PawnPiece, RookPiece, KingPiece } from './Types/cla
 import { initializeBoard } from './Helper/initializeBoard';
 import { isMoveSafe, isKingInCheck, getSafeLegalMoves, hasLegalMoves } from './Helper/gamehelp';
 
-const API_URL = 'http://localhost:8080';
-const WS_BASE = 'ws://localhost:8080/ws';
-const TOKEN_STORAGE_KEY = 'chess_jwt';
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const WS_BASE = process.env.NEXT_PUBLIC_WS_BASE;
+const TOKEN_STORAGE_KEY = process.env.NEXT_PUBLIC_TOKEN_STORAGE_KEY;
 
 // Reconnect tuning. Backend now actively closes dead sockets (missed
 // ping/pong deadline) instead of letting them linger forever, so a real
