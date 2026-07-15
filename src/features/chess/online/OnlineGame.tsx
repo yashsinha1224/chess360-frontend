@@ -38,7 +38,7 @@ export function OnlineGame() {
     disconnect,
   } = useOnlineGame(token);
 
-  const { review, loading: reviewLoading, error: reviewError, enterReview, step, exitReview } = useReview(token);
+  const { review, loading: reviewLoading, error: reviewError, enterReview, step, jumpTo, exitReview } = useReview(token);
 
   const handleLogout = () => {
     disconnect();
@@ -135,7 +135,7 @@ export function OnlineGame() {
       {gameState && reviewError && <p className="text-[11px] text-[#ff6b6b]">{reviewError}</p>}
 
       {review && (
-        <ReviewOverlay review={review} onPrev={() => step(-1)} onNext={() => step(1)} onExit={exitReview} />
+        <ReviewOverlay review={review} onPrev={() => step(-1)} onNext={() => step(1)} onJump={jumpTo} onExit={exitReview} />
       )}
 
       <div className="flex w-full max-w-[1440px] items-stretch gap-4" style={{ height: 'calc(100vh - 32px)' }}>

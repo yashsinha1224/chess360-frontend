@@ -19,12 +19,28 @@ type MatchDetail = {
   endedAt: string | null;
 };
 
+export type MoveClassification = 'blunder' | 'mistake' | 'inaccuracy' | 'good' | 'excellent';
+
+export type MoveReview = {
+  number: number;
+  move: string;
+  color: 'white' | 'black';
+  evalBefore: number;
+  evalAfter: number;
+  deltaForMover: number;
+  classification: MoveClassification;
+};
+
 type ReviewData = {
   boards: BoardSquare[][][];
   index: number;
   whiteName: string;
   blackName: string;
   winner: string | null;
+  // One entry per ply, moveReviews[i] describes the move that produced
+  // boards[i + 1]. Empty if the eval endpoint wasn't available -- board
+  // replay still works fine without it.
+  moveReviews: MoveReview[];
 };
 
 export function useReview(token: string | null) {
@@ -41,11 +57,31 @@ export function useReview(token: string | null) {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`${API_URL}/api/matches/${gameId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error(`request failed (${res.status})`);
-        const data: MatchDetail = await res.json();
+        const [matchRes, reviewRes] = await Promise.all([
+          fetch(`${API_URL}/api/matches/${gameId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${API_URL}/api/matches/${gameId}/review`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+
+        if (!matchRes.ok) throw new Error(`request failed (${matchRes.status})`);
+        const data: MatchDetail = await matchRes.json();
+
+        // Eval annotations are a layer on top of the board replay, not
+        // a dependency of it -- if that endpoint 404s, isn't deployed
+        // yet, or a move fails to parse server-side, still let the
+        // person page through the boards with no scores rather than
+        // blocking the whole review.
+        let moveReviews: MoveReview[] = [];
+        if (reviewRes.ok) {
+          const reviewData = await reviewRes.json();
+          moveReviews = reviewData.moves ?? [];
+        } else {
+          console.warn('eval review unavailable, showing boards only', reviewRes.status);
+        }
+
         const boards = buildReviewBoards(data.moves ?? [], initializeBoard);
         setReview({
           boards,
@@ -53,6 +89,7 @@ export function useReview(token: string | null) {
           whiteName: data.whiteName,
           blackName: data.blackName,
           winner: data.winner,
+          moveReviews,
         });
       } catch (e) {
         console.error('review fetch failed', e);
@@ -68,7 +105,11 @@ export function useReview(token: string | null) {
     setReview(r => (r ? { ...r, index: Math.min(Math.max(r.index + delta, 0), r.boards.length - 1) } : r));
   }, []);
 
+  const jumpTo = useCallback((index: number) => {
+    setReview(r => (r ? { ...r, index: Math.min(Math.max(index, 0), r.boards.length - 1) } : r));
+  }, []);
+
   const exitReview = useCallback(() => setReview(null), []);
 
-  return { review, loading, error, enterReview, step, exitReview };
+  return { review, loading, error, enterReview, step, jumpTo, exitReview };
 }
